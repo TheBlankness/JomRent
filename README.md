@@ -82,6 +82,20 @@ Both job routes require `Authorization: Bearer <CRON_SECRET>` and accept `POST` 
 
 The provider interface lives in `src/lib/server/notifications.ts`. Email and WhatsApp are safe placeholders that record failed delivery until a vendor implementation is supplied. Payment and maintenance actions already queue their operational alerts. Configure a Coolify scheduled task or external scheduler to call the monthly job daily and the notification job every few minutes.
 
+## Vercel
+
+The build selects `@sveltejs/adapter-vercel` whenever Vercel exposes `VERCEL=1`; local and Docker builds continue to use adapter-node. `vercel.json` also pins the framework preset to SvelteKit.
+
+In Vercel Project Settings -> Build and Deployment, use:
+
+- Framework Preset: **SvelteKit**
+- Root Directory: repository root
+- Build Command: `yarn build` (or leave the detected default)
+- Install Command: `yarn install --frozen-lockfile` (or leave the detected default)
+- Output Directory: **leave blank**; remove any `dist` override
+
+Add `CONNECTION_STRING`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, and `CRON_SECRET` to both Production and Preview environments, then redeploy. After the first deployment, add the production domain and any preview domain pattern you intend to use to Neon Auth's trusted origins; otherwise browser sign-in requests can be rejected even though the site itself deploys.
+
 ## Docker and Coolify
 
 The production image uses adapter-node:

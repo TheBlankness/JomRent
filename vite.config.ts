@@ -1,7 +1,10 @@
+import nodeAdapter from '@sveltejs/adapter-node';
+import vercelAdapter from '@sveltejs/adapter-vercel';
 import tailwindcss from '@tailwindcss/vite';
-import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
+
+const deploymentAdapter = process.env.VERCEL === '1' ? vercelAdapter() : nodeAdapter();
 
 export default defineConfig({
 	plugins: [
@@ -13,8 +16,8 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			// Node output is portable across Docker and Coolify deployments.
-			adapter: adapter()
+			// Vercel emits Build Output API files; local/Docker builds keep adapter-node output.
+			adapter: deploymentAdapter
 		})
 	]
 });
