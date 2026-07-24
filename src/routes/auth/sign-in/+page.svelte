@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { getAuthClient } from '$lib/auth/client';
+	import { getAuthClient, getAuthErrorMessage } from '$lib/auth/client';
+	import { safeRedirectTarget } from '$lib/auth/redirect';
 
 	let pending = $state(false);
 	let message = $state('');
@@ -11,20 +12,30 @@
 		pending = true;
 		message = '';
 		const form = new FormData(event.currentTarget as HTMLFormElement);
-		const result = await getAuthClient().signIn.email({
-			email: String(form.get('email') ?? ''),
-			password: String(form.get('password') ?? ''),
-			rememberMe: form.get('remember') === 'on'
-		});
-		pending = false;
-		if (result.error) {
-			message =
-				result.error.message ?? 'We could not sign you in. Check your details and try again.';
-			return;
+		try {
+			const result = await getAuthClient().signIn.email({
+				email: String(form.get('email') ?? ''),
+				password: String(form.get('password') ?? ''),
+				rememberMe: form.get('remember') === 'on'
+			});
+			if (result.error) {
+				message = getAuthErrorMessage(
+					result.error,
+					'We could not sign you in. Check your details and try again.'
+				);
+				return;
+			}
+			await goto(safeRedirectTarget(page.url.searchParams.get('next'), '/app'), {
+				invalidateAll: true
+			});
+		} catch (error) {
+			message = getAuthErrorMessage(
+				error,
+				'We could not sign you in. Check your details and try again.'
+			);
+		} finally {
+			pending = false;
 		}
-		await goto(safeRedirectTarget(page.url.searchParams.get('next'), '/app'), {
-			invalidateAll: true
-		});
 	}
 </script>
 

@@ -11,7 +11,7 @@ const allowedHeaders = new Set([
 	'user-agent'
 ]);
 
-const proxy: RequestHandler = async ({ request, params, url, getClientAddress }) => {
+const proxy: RequestHandler = async ({ request, params, url }) => {
 	const path = params.path ?? '';
 	if (!path || path.split('/').some((segment) => segment === '..')) {
 		return new Response('Invalid auth path', { status: 400 });
@@ -24,14 +24,8 @@ const proxy: RequestHandler = async ({ request, params, url, getClientAddress })
 	for (const [name, value] of request.headers) {
 		if (allowedHeaders.has(name.toLowerCase())) headers.set(name, value);
 	}
-	headers.set('x-forwarded-host', url.host);
-	headers.set('x-forwarded-proto', url.protocol.replace(':', ''));
-	try {
-		headers.set('x-forwarded-for', getClientAddress());
-	} catch {
-		// Some adapters do not expose the client address in development.
-	}
 
+	// Keep the upstream host intact; Neon Auth rejects app-host forwarding as INVALID_HOSTNAME.
 	const method = request.method.toUpperCase();
 	const upstream = await fetch(upstreamUrl, {
 		method,

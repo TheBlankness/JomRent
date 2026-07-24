@@ -8,3 +8,9 @@ export function getAuthClient() {
 	client ??= createAuthClient(`${window.location.origin}/api/auth`);
 	return client;
 }
+
+export function getAuthErrorMessage(error: unknown, fallback: string) {
+	if (!error || typeof error !== 'object' || !('message' in error)) return fallback;
+	const message = error.message;
+	return typeof message === 'string' && message !== 'HTTP 400' ? message : fallback;
+}

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { getAuthClient } from '$lib/auth/client';
+	import { page } from '$app/state';
+	import { getAuthClient, getAuthErrorMessage } from '$lib/auth/client';
+	import { safeRedirectTarget } from '$lib/auth/redirect';
 
 	let pending = $state(false);
 	let message = $state('');
@@ -17,19 +19,27 @@
 			message = 'The passwords do not match.';
 			return;
 		}
-		const result = await getAuthClient().signUp.email({
-			name: String(form.get('name') ?? ''),
-			email: String(form.get('email') ?? ''),
-			password
-		});
-		pending = false;
-		if (result.error) {
-			message = result.error.message ?? 'We could not create your account.';
-			return;
+		try {
+			const result = await getAuthClient().signUp.email({
+				name: String(form.get('name') ?? ''),
+				email: String(form.get('email') ?? ''),
+				password
+			});
+			if (result.error) {
+				message = getAuthErrorMessage(result.error, 'We could not create your account.');
+				return;
+			}
+			await goto(
+				safeRedirectTarget(page.url.searchParams.get('next'), `/onboarding?role=${role}`),
+				{
+					invalidateAll: true
+				}
+			);
+		} catch (error) {
+			message = getAuthErrorMessage(error, 'We could not create your account.');
+		} finally {
+			pending = false;
 		}
-		await goto(safeRedirectTarget(page.url.searchParams.get('next'), `/onboarding?role=${role}`), {
-			invalidateAll: true
-		});
 	}
 </script>
 
