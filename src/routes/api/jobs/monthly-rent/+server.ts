@@ -32,12 +32,68 @@ export const POST: RequestHandler = async ({ request }) => {
 			AND rc.status IN ('pending','partial','overdue')
 			AND current_date > rc.due_date + t.grace_days
 	`);
-	await db.execute(
-		sql`INSERT INTO notification_queue(user_id,channel,template,payload,scheduled_for) SELECT tm.user_id,'email','rent-reminder',jsonb_build_object('chargeId',rc.id,'amountDue',rc.total_due-rc.amount_paid,'dueDate',rc.due_date),now() FROM rent_charges rc JOIN tenancy_members tm ON tm.tenancy_id=rc.tenancy_id WHERE rc.status IN('pending','partial') AND rc.due_date BETWEEN current_date AND current_date+interval '3 days' AND NOT EXISTS(SELECT 1 FROM notification_queue nq WHERE nq.user_id=tm.user_id AND nq.template='rent-reminder' AND nq.payload->>'chargeId'=rc.id::text)`
-	);
-	await db.execute(
-		sql`INSERT INTO notification_queue(user_id,channel,template,payload,scheduled_for) SELECT tm.user_id,'email','late-payment-warning',jsonb_build_object('chargeId',rc.id,'amountDue',rc.total_due-rc.amount_paid,'dueDate',rc.due_date,'lateFee',rc.late_fee),now() FROM rent_charges rc JOIN tenancy_members tm ON tm.tenancy_id=rc.tenancy_id WHERE rc.status='overdue' AND NOT EXISTS(SELECT 1 FROM notification_queue nq WHERE nq.user_id=tm.user_id AND nq.template='late-payment-warning' AND nq.payload->>'chargeId'=rc.id::text)`
-	);
+	await db.execute(sql`
+		WITH reminders AS (
+			SELECT
+				tm.user_id,
+				'rent-reminder'::text AS template,
+				jsonb_build_object(
+					'chargeId', rc.id,
+					'amountDue', rc.total_due - rc.amount_paid,
+					'dueDate', rc.due_date
+				) AS payload
+			FROM rent_charges rc
+			JOIN tenancy_members tm ON tm.tenancy_id = rc.tenancy_id
+			WHERE rc.status IN ('pending', 'partial')
+				AND rc.due_date BETWEEN current_date AND current_date + interval '3 days'
+			UNION ALL
+			SELECT
+				tm.user_id,
+				'late-payment-warning'::text AS template,
+				jsonb_build_object(
+					'chargeId', rc.id,
+					'amountDue', rc.total_due - rc.amount_paid,
+					'dueDate', rc.due_date,
+					'lateFee', rc.late_fee
+				) AS payload
+			FROM rent_charges rc
+			JOIN tenancy_members tm ON tm.tenancy_id = rc.tenancy_id
+			WHERE rc.status = 'overdue'
+		),
+		deliveries AS (
+			SELECT reminders.*, 'email'::text AS channel
+			FROM reminders
+			UNION ALL
+			SELECT reminders.*, 'whatsapp'::text AS channel
+			FROM reminders
+			JOIN notification_preferences preferences
+				ON preferences.user_id = reminders.user_id
+				AND preferences.whatsapp_enabled = true
+				AND preferences.whatsapp_number IS NOT NULL
+		)
+		INSERT INTO notification_queue (
+			user_id,
+			channel,
+			template,
+			payload,
+			scheduled_for
+		)
+		SELECT
+			deliveries.user_id,
+			deliveries.channel,
+			deliveries.template,
+			deliveries.payload,
+			now()
+		FROM deliveries
+		WHERE NOT EXISTS (
+			SELECT 1
+			FROM notification_queue queued
+			WHERE queued.user_id = deliveries.user_id
+				AND queued.channel = deliveries.channel
+				AND queued.template = deliveries.template
+				AND queued.payload->>'chargeId' = deliveries.payload->>'chargeId'
+		)
+	`);
 	return Response.json({
 		ok: true,
 		organizations: organizations.rows.length,

@@ -1,7 +1,9 @@
 <script lang="ts">
 	let { data, form } = $props();
+	import { page } from '$app/state';
 	let tenancyOpen = $state(false);
 	let inviteTenancy = $state<string | null>(null);
+	let created = $derived(page.url.searchParams.get('created') === '1');
 	const money = (v: string | number) =>
 		new Intl.NumberFormat('en-MY', {
 			style: 'currency',
@@ -21,11 +23,11 @@
 			<h1>Tenancies</h1>
 			<p>Connect units, rental terms and the people who call them home.</p>
 		</div>
-		<button class="button primary" onclick={() => (tenancyOpen = true)}>Create tenancy</button>
+		<a class="button primary" href="/app/landlord/tenancies/create">Create tenancy</a>
 	</header>
-	{#if form?.message}<div class="toast-message">
-			<span>{form.message}</span>{#if form.inviteUrl}<button onclick={copyInvite}
-					>Copy invite link</button
+	{#if form?.message || created}<div class="toast-message">
+			<span>{form?.message ?? 'Tenancy created.'}</span>{#if form?.inviteUrl}<button
+					onclick={copyInvite}>Copy invite link</button
 				>{/if}
 		</div>{/if}
 	<section class="panel table-panel">

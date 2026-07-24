@@ -42,8 +42,8 @@
 				/>
 			</label>
 			<p class="privacy-note">
-				WhatsApp delivery remains disabled until a provider is configured by the operator. Your
-				consent choice is still recorded securely.
+				WhatsApp messages are sent through JomRent's connected service only after you opt in. You
+				can withdraw consent here at any time.
 			</p>
 			<div class="form-actions">
 				<button class="button primary" type="submit">Save preferences</button>

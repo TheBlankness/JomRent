@@ -80,7 +80,7 @@ Both job routes require `Authorization: Bearer <CRON_SECRET>` and accept `POST` 
 - `/api/jobs/monthly-rent`: generates idempotent monthly charges, applies configured late fees, updates overdue status, and queues rent reminders/late warnings.
 - `/api/jobs/notifications`: dispatches queued messages after checking per-user email/WhatsApp consent.
 
-The provider interface lives in `src/lib/server/notifications.ts`. Email and WhatsApp are safe placeholders that record failed delivery until a vendor implementation is supplied. Payment and maintenance actions already queue their operational alerts. Configure a Coolify scheduled task or external scheduler to call the monthly job daily and the notification job every few minutes.
+The provider interface lives in `src/lib/server/notifications.ts`. WhatsApp delivery uses WAHA when `WAHA_API_KEY` is configured, with `WAHA_API_URL` and `WAHA_SESSION` available as overrides. Rent reminders are queued for WhatsApp only after the recipient opts in and saves a valid number. Email remains a safe placeholder until a provider is configured. Configure a Coolify scheduled task or external scheduler to call the monthly job daily and the notification job every few minutes.
 
 ## Vercel
 

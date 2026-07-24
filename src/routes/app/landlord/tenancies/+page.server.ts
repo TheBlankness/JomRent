@@ -4,20 +4,11 @@ import { z } from 'zod';
 import { requireOrganizationAccess } from '$lib/server/auth/guards';
 import { createInvitationToken, hashToken } from '$lib/server/crypto';
 import { db } from '$lib/server/db';
-import { properties, tenancies, tenantInvitations, units } from '$lib/server/db/schema';
+import { tenancies, tenantInvitations } from '$lib/server/db/schema';
+import { createTenancy, listAvailableUnits } from '$lib/server/tenancies';
+import { tenancyInput } from '$lib/tenancy';
 import type { Actions, PageServerLoad } from './$types';
 
-const tenancyInput = z.object({
-	unitId: z.string().uuid(),
-	startDate: z.string().date(),
-	endDate: z.string().date().optional().or(z.literal('')),
-	monthlyRent: z.coerce.number().positive(),
-	securityDeposit: z.coerce.number().min(0),
-	dueDay: z.coerce.number().int().min(1).max(28),
-	graceDays: z.coerce.number().int().min(0).max(30),
-	lateFeeType: z.enum(['none', 'fixed', 'percentage']),
-	lateFeeValue: z.coerce.number().min(0)
-});
 const invitationInput = z.object({
 	tenancyId: z.string().uuid(),
 	email: z
@@ -30,16 +21,7 @@ const invitationInput = z.object({
 export const load: PageServerLoad = async ({ locals }) => {
 	const { access } = await requireOrganizationAccess(locals);
 	const [available, tenancyRows] = await Promise.all([
-		db.execute<{
-			id: string;
-			label: string;
-			property_name: string;
-			monthly_rent: string;
-			security_deposit: string;
-			status: string;
-		}>(sql`
-			SELECT u.id,u.label,p.name AS property_name,u.monthly_rent::text,u.security_deposit::text,u.status FROM units u JOIN properties p ON p.id=u.property_id WHERE p.organization_id=${access.organizationId} AND u.status = 'vacant' ORDER BY p.name,u.label
-		`),
+		listAvailableUnits(access.organizationId),
 		db.execute<{
 			id: string;
 			status: string;
@@ -58,38 +40,19 @@ export const load: PageServerLoad = async ({ locals }) => {
 			WHERE t.organization_id=${access.organizationId} ORDER BY t.created_at DESC
 		`)
 	]);
-	return { access, units: available.rows, tenancies: tenancyRows.rows };
+	return { access, units: available, tenancies: tenancyRows.rows };
 };
 
 export const actions: Actions = {
 	create: async ({ request, locals }) => {
 		const { access } = await requireOrganizationAccess(locals, 'records');
 		const parsed = tenancyInput.safeParse(Object.fromEntries(await request.formData()));
-		if (!parsed.success) return fail(400, { message: 'Please check the tenancy terms.' });
-		const owned = await db
-			.select({ id: units.id })
-			.from(units)
-			.innerJoin(properties, eq(properties.id, units.propertyId))
-			.where(
-				and(
-					eq(units.id, parsed.data.unitId),
-					eq(units.status, 'vacant'),
-					eq(properties.organizationId, access.organizationId)
-				)
-			)
-			.limit(1);
-		if (!owned[0])
-			return fail(409, { message: 'This unit is unavailable or already has an active tenancy.' });
-		try {
-			await query.transaction([
-				query`INSERT INTO tenancies(organization_id,unit_id,start_date,end_date,monthly_rent,security_deposit,due_day,grace_days,late_fee_type,late_fee_value,status) VALUES(${access.organizationId},${parsed.data.unitId},${parsed.data.startDate},${parsed.data.endDate || null},${parsed.data.monthlyRent},${parsed.data.securityDeposit},${parsed.data.dueDay},${parsed.data.graceDays},${parsed.data.lateFeeType},${parsed.data.lateFeeValue},'active')`,
-				query`UPDATE units SET status='occupied',updated_at=now() WHERE id=${parsed.data.unitId} AND status='vacant'`
-			]);
-		} catch (cause) {
-			if ((cause as { code?: string }).code === '23505')
-				return fail(409, { message: 'This unit already has an active tenancy.' });
-			throw cause;
-		}
+		if (!parsed.success)
+			return fail(400, {
+				message: parsed.error.issues[0]?.message ?? 'Please check the tenancy terms.'
+			});
+		const result = await createTenancy(access.organizationId, parsed.data);
+		if (!result.ok) return fail(result.status, { message: result.message });
 		return { success: true, message: 'Tenancy created.' };
 	},
 	invite: async ({ request, locals, url }) => {

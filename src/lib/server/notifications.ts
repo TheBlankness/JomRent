@@ -1,6 +1,8 @@
 import { and, eq, lte, sql } from 'drizzle-orm';
+import { env } from '$env/dynamic/private';
 import { db } from '$lib/server/db';
 import { notificationPreferences, notificationQueue } from '$lib/server/db/schema';
+import { WahaNotificationProvider } from '$lib/server/waha';
 
 export type NotificationMessage = {
 	channel: 'email' | 'whatsapp';
@@ -22,7 +24,13 @@ export class PlaceholderProvider implements NotificationProvider {
 
 export const notificationProviders: Record<'email' | 'whatsapp', NotificationProvider> = {
 	email: new PlaceholderProvider('Email'),
-	whatsapp: new PlaceholderProvider('WhatsApp')
+	whatsapp: env.WAHA_API_KEY
+		? new WahaNotificationProvider({
+				apiUrl: env.WAHA_API_URL ?? 'https://whatsapp.jomcloud.com',
+				apiKey: env.WAHA_API_KEY,
+				session: env.WAHA_SESSION ?? 'Renako'
+			})
+		: new PlaceholderProvider('WhatsApp')
 };
 
 export async function dispatchQueuedNotifications(limit = 25) {
