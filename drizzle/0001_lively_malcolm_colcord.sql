@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "tenancies_active_unit_uidx" ON "tenancies" USING btree ("unit_id") WHERE "tenancies"."status" = 'active';
