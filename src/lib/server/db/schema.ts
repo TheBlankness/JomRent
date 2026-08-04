@@ -503,7 +503,7 @@ export const jobRuns = pgTable(
 		status: text('status').notNull(),
 		summary: jsonb('summary').$type<Record<string, unknown>>().default({}).notNull(),
 		startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
-		finishedAt: timestamp('finished_at', { withTimezone: true })
+		finishedAt: timestamp('finished_at', { withTimezone: true }),
 	},
 	(table) => [uniqueIndex('job_runs_idempotency_uidx').on(table.jobName, table.idempotencyKey)]
 );
@@ -527,3 +527,48 @@ export const auditEvents = pgTable(
 		index('audit_events_entity_idx').on(table.entityType, table.entityId)
 	]
 );
+
+// ========== REFERRAL SYSTEM TABLES ==========
+
+export const referralCodes = pgTable(
+	'referral_codes',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		code: text('code').notNull().unique(), // Unique ref code like "JOM-ABC123"
+		ownerId: uuid('owner_user_id')
+			.notNull()
+			.references(() => neonAuthUsers.id, { onDelete: 'cascade' }),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [index('referral_codes_owner_idx').on(table.ownerId)]
+);
+
+export const referrals = pgTable(
+	'referrals',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		referrerId: uuid('referrer_id')
+			.notNull()
+			.references(() => neonAuthUsers.id, { onDelete: 'cascade' }),
+		referredEmail: text('referred_email').notNull(),
+		referredUserId: uuid('referred_user_id')
+			.references(() => neonAuthUsers.id, { onDelete: 'set null' }),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+		claimedAt: timestamp('claimed_at', { withTimezone: true }),
+	},
+	(table) => [
+		index('referrals_referrer_idx').on(table.referrerId),
+		index('referrals_referred_email_idx').on(table.referredEmail),
+	]
+);
+
+// Also add referral tracking to userProfiles (optional but useful)
+export const updateUserProfileWithReferral = () => {
+	// This is a helper to be called during migration or via API
+	// Adds referred_by column if not present
+	return sql`
+		ALTER TABLE user_profiles 
+		ADD COLUMN IF NOT EXISTS referred_by UUID 
+		REFERENCES users(id) ON DELETE SET NULL;
+	`;
+};
