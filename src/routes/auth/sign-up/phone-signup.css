@@ -1,0 +1,16 @@
+/* Mobile-friendly OTP signup styles for JomRent */
+
+/* Step 1 & 2 common styles already inlined in Svelte, these are extras */
+
+/* Responsive adjustments for mobile devices */
+@media (max-width: 640px) {
+	.input-group input[type="tel"] {
+		font-size: 18px !important;
+		padding: 14px !important;
+	}
+
+	.role-picker button {
+		padding: 12px !important;
+		font-size: 14px !important;
+	}
+}

@@ -230,7 +230,6 @@
 			id="name-full"
 			type="text" 
 			name="name" 
-			value={name}
 			bind:value={name}
 			required 
 			minlength="2" 
@@ -296,7 +295,7 @@
 		WhatsApp. No password needed!
 	</p>
 
-{:if step === 2}
+{:else if step === 2}
 	<!-- STEP 2: Enter 6-digit code -->
 	<div class="otp-container">
 		<p class="section-heading">Verify your WhatsApp</p>
@@ -343,8 +342,8 @@
 			{/if}
 		</div>
 	</div>
-
-{:elseif step === 3}
+	
+	{:else if step === 3}
 	<!-- STEP 3: Loading / Redirecting -->
 	<div class="success-container">
 		<h2>🎉 Phone verified!</h2>
