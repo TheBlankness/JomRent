@@ -80,16 +80,39 @@ const timestamps = {
 	updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
 };
 
-export const userProfiles = pgTable('user_profiles', {
-	userId: uuid('user_id')
-		.primaryKey()
-		.references(() => neonAuthUsers.id, { onDelete: 'cascade' }),
-	displayName: text('display_name').notNull(),
-	phone: text('phone'),
-	locale: text('locale').default('en-MY').notNull(),
-	onboardingCompleted: boolean('onboarding_completed').default(false).notNull(),
-	...timestamps
-});
+export const userProfiles = pgTable(
+	'user_profiles',
+	{
+		userId: uuid('user_id')
+			.primaryKey()
+			.references(() => neonAuthUsers.id, { onDelete: 'cascade' }),
+		displayName: text('display_name').notNull(),
+		phone: text('phone'), // WhatsApp phone number for OTP auth
+		locale: text('locale').default('en-MY').notNull(),
+		onboardingCompleted: boolean('onboarding_completed').default(false).notNull(),
+		...timestamps
+	}
+);
+
+// Table for storing pending OTP codes for phone-based authentication
+export const otpCodes = pgTable(
+	'otp_codes',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		phone: text('phone').notNull(), // Phone number being authenticated
+		codeHash: text('code_hash').notNull(), // Hash of the OTP code (never store plain)
+		type: text('type').default('login').notNull(), // 'login', 'signup', 'verify'
+		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+		used: boolean('used').default(false).notNull(),
+		attemptsLeft: integer('attempts_left').default(3),
+		userId: uuid('user_id').references(() => neonAuthUsers.id, { onDelete: 'set null' }), // Link to user if exists
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(table) => [
+		index('otp_codes_phone_idx').on(table.phone),
+		index('otp_codes_expires_idx').on(table.expiresAt, table.used)
+	]
+);
 
 export const userRoles = pgTable(
 	'user_roles',
