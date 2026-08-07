@@ -15,6 +15,20 @@
       "when": 1784882553933,
       "tag": "0001_lively_malcolm_colcord",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1786069979903,
+      "tag": "0002_perpetual_sunset_bain",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1786070601010,
+      "tag": "0003_petite_darkstar",
+      "breakpoints": true
     }
   ]
 }

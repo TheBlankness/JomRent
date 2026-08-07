@@ -2,27 +2,33 @@
 	import { page } from '$app/state';
 	let { children, data } = $props();
 	let menuOpen = $state(false);
+	let admin = $derived(data.roles.includes('super_admin'));
 	let landlord = $derived(data.roles.includes('landlord') || data.roles.includes('staff'));
 	let tenant = $derived(data.roles.includes('tenant'));
 	let tenantPortal = $derived(page.url.pathname.startsWith('/app/tenant'));
 	let showLandlordNav = $derived(landlord && !tenantPortal);
 	const navItems = $derived(
-		showLandlordNav
+		admin
 			? [
-					['Overview', '/app/landlord'],
-					['Properties', '/app/landlord/properties'],
-					['Tenancies', '/app/landlord/tenancies'],
-					['Payments', '/app/landlord/payments'],
-					['Expenses', '/app/landlord/expenses'],
-					['Issues', '/app/landlord/issues'],
-					['Notifications', '/app/settings']
+					['Users', '/app/admin'],
+					['Settings', '/app/settings']
 				]
-			: [
-					['Overview', '/app/tenant'],
-					['Payments', '/app/tenant/payments'],
-					['Issues', '/app/tenant/issues'],
-					['Notifications', '/app/settings']
-				]
+			: showLandlordNav
+				? [
+						['Overview', '/app/landlord'],
+						['Properties', '/app/landlord/properties'],
+						['Tenancies', '/app/landlord/tenancies'],
+						['Payments', '/app/landlord/payments'],
+						['Expenses', '/app/landlord/expenses'],
+						['Issues', '/app/landlord/issues'],
+						['Notifications', '/app/settings']
+					]
+				: [
+						['Overview', '/app/tenant'],
+						['Payments', '/app/tenant/payments'],
+						['Issues', '/app/tenant/issues'],
+						['Notifications', '/app/settings']
+					]
 	);
 </script>
 
@@ -45,6 +51,10 @@
 					>{data.organization.role}</span
 				>
 			</div>
+		{:else if admin}
+			<div class="workspace-switch">
+				<small>Workspace</small><strong>System administration</strong><span>Super admin</span>
+			</div>
 		{:else}
 			<div class="workspace-switch">
 				<small>Workspace</small><strong>Tenant portal</strong><span>Personal</span>
@@ -60,7 +70,7 @@
 			{/each}
 		</nav>
 		<div class="sidebar-bottom">
-			{#if landlord && tenant}
+			{#if landlord && tenant && !admin}
 				<a href={tenantPortal ? '/app/landlord' : '/app/tenant'}
 					>Switch to {tenantPortal ? 'landlord workspace' : 'tenant portal'}</a
 				>
@@ -68,7 +78,11 @@
 			<a href="/auth/sign-out">Sign out</a>
 			<div class="user-chip">
 				<span>{data.user.name.slice(0, 2).toUpperCase()}</span>
-				<p><strong>{data.profile.displayName}</strong><small>{data.user.email}</small></p>
+				<p>
+					<strong>{data.profile.displayName}</strong><small
+						>{data.user.phoneNumber ?? data.profile.phone ?? data.user.email}</small
+					>
+				</p>
 			</div>
 		</div>
 	</aside>
@@ -79,10 +93,8 @@
 		></button>{/if}
 	<div class="app-content">
 		<header class="mobile-app-header">
-			<button type="button" aria-label="Open menu" onclick={() => (menuOpen = true)}>Menu</button><a
-				class="brand"
-				href="/app"><span class="brand-mark">J</span><span>JomRent</span></a
-			>
+			<button type="button" aria-label="Open menu" onclick={() => (menuOpen = true)}>Menu</button>
+			<a class="brand" href="/app"><span class="brand-mark">J</span><span>JomRent</span></a>
 		</header>
 		{@render children()}
 	</div>

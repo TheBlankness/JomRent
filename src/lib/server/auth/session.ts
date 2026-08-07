@@ -5,6 +5,8 @@ export type AuthUser = {
 	name: string;
 	email: string;
 	emailVerified: boolean;
+	phoneNumber?: string | null;
+	phoneNumberVerified?: boolean | null;
 	image?: string | null;
 };
 

@@ -22,11 +22,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 			id: string;
 			provider: string;
 			account_name: string;
-			qr_payload: string | null;
-			qr_image_url: string | null;
+			qr_payload: string;
 			property_name: string;
 		}>(
-			sql`SELECT DISTINCT q.id,q.provider,q.account_name,q.qr_payload,q.qr_image_url,p.name AS property_name FROM tenancy_members tm JOIN tenancies t ON t.id=tm.tenancy_id JOIN units u ON u.id=t.unit_id JOIN properties p ON p.id=u.property_id JOIN payment_qr_configs q ON q.organization_id=t.organization_id AND q.is_active=true AND (q.property_id=u.property_id OR q.property_id IS NULL) WHERE tm.user_id=${user.id} ORDER BY q.id,p.name`
+			sql`SELECT DISTINCT q.id,q.provider,q.account_name,q.qr_payload,p.name AS property_name FROM tenancy_members tm JOIN tenancies t ON t.id=tm.tenancy_id JOIN units u ON u.id=t.unit_id JOIN properties p ON p.id=u.property_id JOIN payment_qr_configs q ON q.organization_id=t.organization_id AND q.is_active=true AND (q.property_id=u.property_id OR q.property_id IS NULL) WHERE tm.user_id=${user.id} ORDER BY q.id,p.name`
 		)
 	]);
 	return { charges: charges.rows, payments: payments.rows, homes, qrConfigs: qrConfigs.rows };

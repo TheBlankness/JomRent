@@ -28,7 +28,9 @@
 			<form method="POST">
 				<button class="button primary full">Accept tenancy invitation</button>
 			</form>
-			<p class="auth-switch">Signed in as {data.user?.email}</p>{:else}<div class="empty-state">
+			<p class="auth-switch">
+				Signed in as {data.user?.phoneNumber ?? data.invite.phone}
+			</p>{:else}<div class="empty-state">
 				<span aria-hidden="true">+</span>
 				<h2>Invitation not found</h2>
 				<p>Ask your landlord for a new secure invitation link.</p>

@@ -18,12 +18,14 @@ declare global {
 				userId: string;
 				displayName: string;
 				phone: string | null;
+				phoneVerified: boolean;
+				referredBy: string | null;
 				locale: string;
 				onboardingCompleted: boolean;
 				createdAt: Date;
 				updatedAt: Date;
 			} | null;
-			roles: Array<'landlord' | 'staff' | 'tenant'>;
+			roles: Array<'landlord' | 'staff' | 'tenant' | 'super_admin'>;
 		}
 		// interface PageData {}
 		// interface PageState {}
@@ -36,6 +38,8 @@ type AuthUser = {
 	name: string;
 	email: string;
 	emailVerified: boolean;
+	phoneNumber?: string | null;
+	phoneNumberVerified?: boolean | null;
 	image?: string | null;
 };
 

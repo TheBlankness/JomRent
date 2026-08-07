@@ -14,8 +14,8 @@
 				cash flow and tenants always know what comes next.
 			</p>
 			<div class="hero-actions">
-				<a class="button primary large" href={data.user ? '/app' : '/auth/sign-up'}>
-					{data.user ? 'Open your dashboard' : 'Start managing for free'}
+				<a class="button primary large" href={data.user ? '/app' : '/auth/sign-in'}>
+					{data.user ? 'Open your dashboard' : 'Sign in with WhatsApp'}
 					<span aria-hidden="true">+</span>
 				</a>
 				<a class="text-link" href="#how-it-works"
@@ -194,8 +194,8 @@
 			<h2>Give every rental a clearer record.</h2>
 			<p>Set up your first property or tenant workspace in a few minutes.</p>
 		</div>
-		<a class="button cream large" href={data.user ? '/app' : '/auth/sign-up'}
-			>{data.user ? 'Go to dashboard' : 'Create your free account'}
+		<a class="button cream large" href={data.user ? '/app' : '/auth/sign-in'}
+			>{data.user ? 'Go to dashboard' : 'Open your invitation'}
 			<span aria-hidden="true">+</span></a
 		>
 	</section>

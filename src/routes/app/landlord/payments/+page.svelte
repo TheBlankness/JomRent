@@ -1,7 +1,28 @@
 <script lang="ts">
+	import QrScanner from 'qr-scanner';
+	import PaymentQr from '$lib/components/PaymentQr.svelte';
+
 	let { data, form } = $props();
 	let review = $state<any | null>(null);
 	let qrOpen = $state(false);
+	let qrPayload = $state('');
+	let qrMessage = $state('');
+
+	async function decodeQr(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		qrPayload = '';
+		qrMessage = '';
+		if (!file) return;
+		try {
+			const result = await QrScanner.scanImage(file, { returnDetailedScanResult: true });
+			qrPayload = result.data;
+			qrMessage = 'QR decoded. Only its payment data will be saved.';
+		} catch {
+			qrMessage = 'We could not read a QR code from that image.';
+		}
+	}
+
 	const money = (v: string | number) =>
 		new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' }).format(Number(v));
 </script>
@@ -36,15 +57,15 @@
 			<div class="qr-config-grid">
 				{#each data.qrConfigs as config}<article>
 						<div class="qr-thumb">
-							{#if config.qrImageUrl}<img
-									src={config.qrImageUrl}
-									alt={`Payment QR for ${config.accountName}`}
-								/>{:else}<span>QR</span>{/if}
+							<PaymentQr
+								payload={config.qrPayload}
+								label={`Payment QR for ${config.accountName}`}
+							/>
 						</div>
 						<div>
 							<strong>{config.accountName}</strong><small
 								>{config.provider} / {config.propertyName ?? 'All properties'}</small
-							>{#if config.qrPayload}<code>{config.qrPayload}</code>{/if}
+							>
 						</div>
 					</article>{/each}
 			</div>
@@ -135,21 +156,28 @@
 							><span>Provider</span><input name="provider" required placeholder="DuitNow" /></label
 						><label><span>Account name</span><input name="accountName" required /></label>
 					</div>
-					<label
-						><span>QR image URL <small>Optional hosted image</small></span><input
-							name="qrImageUrl"
-							type="url"
-						/></label
-					><label
-						><span>Payment payload or instructions <small>Optional</small></span><textarea
-							name="qrPayload"
-							rows="3"
-							maxlength="1000"></textarea></label
-					>
+					<label>
+						<span>QR image <small>Decoded in your browser; the image is never uploaded</small></span
+						>
+						<input type="file" accept="image/*" required onchange={decodeQr} />
+					</label>
+					<input type="hidden" name="qrPayload" value={qrPayload} />
+					{#if qrMessage}
+						<p class:success={Boolean(qrPayload)} class="form-message" role="status">{qrMessage}</p>
+					{/if}
+					{#if qrPayload}
+						<div class="qr-upload-preview">
+							<PaymentQr payload={qrPayload} label="Decoded payment QR preview" />
+							<p>
+								<strong>Ready to save</strong>
+								<small>The QR will be regenerated from this decoded payment data.</small>
+							</p>
+						</div>
+					{/if}
 					<div class="form-actions">
 						<button class="button secondary" type="button" onclick={() => (qrOpen = false)}
 							>Cancel</button
-						><button class="button primary" type="submit">Save QR</button>
+						><button class="button primary" type="submit" disabled={!qrPayload}>Save QR</button>
 					</div>
 				</form>
 			</div>

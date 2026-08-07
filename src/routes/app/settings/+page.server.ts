@@ -3,24 +3,36 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { requireUser } from '$lib/server/auth/guards';
 import { db } from '$lib/server/db';
-import { notificationPreferences } from '$lib/server/db/schema';
+import { notificationPreferences, referralCodes } from '$lib/server/db/schema';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals);
-	const rows = await db
-		.select()
-		.from(notificationPreferences)
-		.where(eq(notificationPreferences.userId, user.id))
-		.limit(1);
+	const [preferenceRows, referralRows] = await Promise.all([
+		db
+			.select()
+			.from(notificationPreferences)
+			.where(eq(notificationPreferences.userId, user.id))
+			.limit(1),
+		db
+			.select({ code: referralCodes.code, role: referralCodes.role })
+			.from(referralCodes)
+			.where(eq(referralCodes.ownerUserId, user.id))
+			.limit(1)
+	]);
+	const referral = referralRows[0] ?? null;
 	return {
-		preferences: rows[0] ?? {
+		preferences: preferenceRows[0] ?? {
 			userId: user.id,
 			emailEnabled: true,
 			whatsappEnabled: false,
 			whatsappNumber: null,
 			whatsappConsentAt: null
-		}
+		},
+		referral: referral
+			? { ...referral, url: `${url.origin}/auth/sign-up?ref=${encodeURIComponent(referral.code)}` }
+			: null,
+		canRefer: locals.roles.includes('landlord') || locals.roles.includes('tenant')
 	};
 };
 
@@ -41,7 +53,7 @@ const input = z
 	});
 
 export const actions: Actions = {
-	default: async ({ request, locals }) => {
+	preferences: async ({ request, locals }) => {
 		const user = requireUser(locals);
 		const form = await request.formData();
 		const parsed = input.safeParse({
@@ -62,5 +74,24 @@ export const actions: Actions = {
 			.values({ userId: user.id, ...values })
 			.onConflictDoUpdate({ target: notificationPreferences.userId, set: values });
 		return { success: true, message: 'Notification preferences saved.' };
+	},
+	createReferral: async ({ locals }) => {
+		const user = requireUser(locals);
+		const role = locals.roles.includes('landlord')
+			? 'landlord'
+			: locals.roles.includes('tenant')
+				? 'tenant'
+				: null;
+		if (!role) return fail(403, { message: 'Your account cannot create referral links.' });
+		const existing = await db
+			.select({ code: referralCodes.code })
+			.from(referralCodes)
+			.where(eq(referralCodes.ownerUserId, user.id))
+			.limit(1);
+		if (!existing[0]) {
+			const code = crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase();
+			await db.insert(referralCodes).values({ code, ownerUserId: user.id, role });
+		}
+		return { success: true, message: 'Your referral link is ready.' };
 	}
 };

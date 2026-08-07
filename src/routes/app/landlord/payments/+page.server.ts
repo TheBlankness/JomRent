@@ -50,7 +50,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 				provider: paymentQrConfigs.provider,
 				accountName: paymentQrConfigs.accountName,
 				qrPayload: paymentQrConfigs.qrPayload,
-				qrImageUrl: paymentQrConfigs.qrImageUrl,
 				propertyName: properties.name
 			})
 			.from(paymentQrConfigs)
@@ -83,8 +82,7 @@ const qrInput = z.object({
 	propertyId: z.string().uuid().optional().or(z.literal('')),
 	provider: z.string().trim().min(2).max(80),
 	accountName: z.string().trim().min(2).max(120),
-	qrPayload: z.string().trim().max(1000).optional(),
-	qrImageUrl: z.string().trim().url().optional().or(z.literal(''))
+	qrPayload: z.string().trim().min(1).max(2000)
 });
 export const actions: Actions = {
 	saveQr: async ({ request, locals }) => {
@@ -119,8 +117,7 @@ export const actions: Actions = {
 			propertyId,
 			provider: parsed.data.provider,
 			accountName: parsed.data.accountName,
-			qrPayload: parsed.data.qrPayload || null,
-			qrImageUrl: parsed.data.qrImageUrl || null
+			qrPayload: parsed.data.qrPayload
 		});
 		return { success: true, message: 'Payment QR instructions saved.' };
 	},

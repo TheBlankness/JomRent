@@ -15,6 +15,11 @@ describe('WAHA notifications', () => {
 		).toContain('1,800.00');
 	});
 
+	it('renders a WhatsApp authentication code', () => {
+		expect(renderWhatsAppMessage('auth-otp', { code: '481516' })).toContain('481516');
+		expect(renderWhatsAppMessage('auth-otp', { code: '481516' })).toContain('Do not share');
+	});
+
 	it('sends text through the configured WAHA session', async () => {
 		const fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 201 }));
 		const provider = new WahaNotificationProvider({

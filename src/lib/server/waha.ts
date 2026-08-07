@@ -40,6 +40,8 @@ export function renderWhatsAppMessage(template: string, payload: Record<string, 
 			return `JomRent payment notice: ${formattedAmount} remains outstanding after the due date. Please contact your landlord or update your payment status in JomRent.`;
 		case 'payment-confirmed':
 			return `JomRent update: your payment of ${formattedAmount} has been confirmed.`;
+		case 'auth-otp':
+			return `Your JomRent verification code is ${value(payload, 'code')}. It expires in 5 minutes. Do not share this code with anyone.`;
 		case 'maintenance-reported':
 			return `JomRent maintenance alert: ${value(payload, 'title', 'A new issue')} was reported with ${value(payload, 'priority', 'normal')} priority.`;
 		case 'maintenance-updated':

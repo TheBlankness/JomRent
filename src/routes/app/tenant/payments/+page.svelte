@@ -1,4 +1,6 @@
 <script lang="ts">
+	import PaymentQr from '$lib/components/PaymentQr.svelte';
+
 	let { data, form } = $props();
 	let open = $state(false);
 	const money = (v: string | number) =>
@@ -28,15 +30,15 @@
 			<div class="qr-config-grid">
 				{#each data.qrConfigs as config}<article>
 						<div class="qr-thumb">
-							{#if config.qr_image_url}<img
-									src={config.qr_image_url}
-									alt={`Payment QR for ${config.account_name}`}
-								/>{:else}<span>QR</span>{/if}
+							<PaymentQr
+								payload={config.qr_payload}
+								label={`Payment QR for ${config.account_name}`}
+							/>
 						</div>
 						<div>
 							<strong>{config.account_name}</strong><small
 								>{config.provider} / {config.property_name}</small
-							>{#if config.qr_payload}<code>{config.qr_payload}</code>{/if}
+							>
 						</div>
 					</article>{/each}
 			</div>

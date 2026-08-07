@@ -47,7 +47,7 @@
 						<span><strong>{tenancy.property_name}</strong><small>{tenancy.unit_label}</small></span
 						><span
 							>{#if tenancy.tenant_name}<strong>{tenancy.tenant_name}</strong><small
-									>{tenancy.tenant_email}</small
+									>{tenancy.tenant_phone}</small
 								>{:else}<em class="muted">Not linked</em>{/if}</span
 						><span
 							><strong
@@ -175,11 +175,16 @@
 					<button type="button" onclick={() => (inviteTenancy = null)}>Close</button>
 				</div>
 				<p class="modal-copy">
-					The link expires in seven days and can only be accepted by this email address.
+					The link expires in seven days and can only be accepted by this WhatsApp number.
 				</p>
-				<label><span>Tenant email</span><input name="email" type="email" required /></label><button
-					class="button primary full">Create invite link</button
-				>
+				<label
+					><span>Tenant WhatsApp number</span><input
+						name="phone"
+						type="tel"
+						placeholder="+60123456789"
+						required
+					/></label
+				><button class="button primary full">Create invite link</button>
 			</form>
 		</div>{/if}
 </main>

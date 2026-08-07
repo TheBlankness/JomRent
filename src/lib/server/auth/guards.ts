@@ -34,10 +34,9 @@ export function requireUser(locals: App.Locals, destination = '/auth/sign-in') {
 	return locals.user;
 }
 
-export async function requirePortalRole(
-	locals: App.Locals,
-	roles: Array<'landlord' | 'staff' | 'tenant'>
-) {
+export type PortalRole = 'landlord' | 'staff' | 'tenant' | 'super_admin';
+
+export async function requirePortalRole(locals: App.Locals, roles: PortalRole[]) {
 	const user = requireUser(locals);
 	const match = await db
 		.select({ role: userRoles.role })
@@ -47,6 +46,11 @@ export async function requirePortalRole(
 
 	if (!match[0]) throw error(403, 'You do not have access to this portal.');
 	return { user, role: match[0].role };
+}
+
+export async function requireSuperAdmin(locals: App.Locals) {
+	const { user } = await requirePortalRole(locals, ['super_admin']);
+	return user;
 }
 
 export async function getOrganizationAccess(

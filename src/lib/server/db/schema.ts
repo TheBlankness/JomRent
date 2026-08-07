@@ -25,7 +25,12 @@ const neonAuthOrganizations = neonAuth.table('organization', {
 	id: uuid('id').primaryKey()
 });
 
-export const portalRole = pgEnum('jomrent_portal_role', ['landlord', 'staff', 'tenant']);
+export const portalRole = pgEnum('jomrent_portal_role', [
+	'landlord',
+	'staff',
+	'tenant',
+	'super_admin'
+]);
 export const organizationRole = pgEnum('jomrent_organization_role', [
 	'owner',
 	'admin',
@@ -80,16 +85,24 @@ const timestamps = {
 	updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
 };
 
-export const userProfiles = pgTable('user_profiles', {
-	userId: uuid('user_id')
-		.primaryKey()
-		.references(() => neonAuthUsers.id, { onDelete: 'cascade' }),
-	displayName: text('display_name').notNull(),
-	phone: text('phone'),
-	locale: text('locale').default('en-MY').notNull(),
-	onboardingCompleted: boolean('onboarding_completed').default(false).notNull(),
-	...timestamps
-});
+export const userProfiles = pgTable(
+	'user_profiles',
+	{
+		userId: uuid('user_id')
+			.primaryKey()
+			.references(() => neonAuthUsers.id, { onDelete: 'cascade' }),
+		displayName: text('display_name').notNull(),
+		phone: text('phone'),
+		phoneVerified: boolean('phone_verified').default(false).notNull(),
+		referredBy: uuid('referred_by').references(() => neonAuthUsers.id, {
+			onDelete: 'set null'
+		}),
+		locale: text('locale').default('en-MY').notNull(),
+		onboardingCompleted: boolean('onboarding_completed').default(false).notNull(),
+		...timestamps
+	},
+	(table) => [uniqueIndex('user_profiles_phone_uidx').on(table.phone)]
+);
 
 export const userRoles = pgTable(
 	'user_roles',
@@ -255,7 +268,7 @@ export const tenantInvitations = pgTable(
 		tenancyId: uuid('tenancy_id')
 			.notNull()
 			.references(() => tenancies.id, { onDelete: 'cascade' }),
-		email: text('email').notNull(),
+		phone: text('phone').notNull(),
 		tokenHash: text('token_hash').notNull(),
 		invitedBy: uuid('invited_by')
 			.notNull()
@@ -268,7 +281,75 @@ export const tenantInvitations = pgTable(
 	},
 	(table) => [
 		uniqueIndex('tenant_invitations_token_uidx').on(table.tokenHash),
-		index('tenant_invitations_email_idx').on(table.email)
+		index('tenant_invitations_phone_idx').on(table.phone)
+	]
+);
+
+export const referralCodes = pgTable(
+	'referral_codes',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		code: text('code').notNull().unique('referral_codes_code_key'),
+		ownerUserId: uuid('owner_user_id')
+			.notNull()
+			.references(() => neonAuthUsers.id, { onDelete: 'cascade' }),
+		role: portalRole('role').default('landlord').notNull(),
+		isActive: boolean('is_active').default(true).notNull(),
+		expiresAt: timestamp('expires_at', { withTimezone: true }),
+		maxUses: integer('max_uses'),
+		...timestamps
+	},
+	(table) => [
+		index('referral_codes_owner_idx').on(table.ownerUserId),
+		check('referral_codes_max_uses_check', sql`${table.maxUses} is null or ${table.maxUses} > 0`),
+		check('referral_codes_role_check', sql`${table.role}::text <> 'super_admin'`)
+	]
+);
+
+export const referrals = pgTable(
+	'referrals',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		referrerId: uuid('referrer_id')
+			.notNull()
+			.references(() => neonAuthUsers.id, { onDelete: 'cascade' }),
+		referredPhone: text('referred_phone').notNull(),
+		referredUserId: uuid('referred_user_id').references(() => neonAuthUsers.id, {
+			onDelete: 'set null'
+		}),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+		claimedAt: timestamp('claimed_at', { withTimezone: true })
+	},
+	(table) => [
+		index('referrals_referrer_idx').on(table.referrerId),
+		uniqueIndex('referrals_referred_phone_uidx').on(table.referredPhone),
+		uniqueIndex('referrals_referred_user_uidx')
+			.on(table.referredUserId)
+			.where(sql`${table.referredUserId} is not null`)
+	]
+);
+
+export const otpCodes = pgTable(
+	'otp_codes',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		phone: text('phone').notNull(),
+		codeHash: text('code_hash').notNull(),
+		type: text('type').default('login').notNull(),
+		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+		used: boolean('used').default(false).notNull(),
+		attemptsLeft: integer('attempts_left').default(3).notNull(),
+		userId: uuid('user_id').references(() => neonAuthUsers.id, { onDelete: 'set null' }),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(table) => [
+		index('otp_codes_phone_idx').on(table.phone),
+		index('otp_codes_expires_idx').on(table.expiresAt, table.used),
+		check(
+			'otp_codes_phone_check',
+			sql`length(replace(replace(replace(${table.phone}, '+', ''), '-', ''), ' ', '')) between 8 and 15`
+		),
+		check('otp_codes_attempts_left_check', sql`${table.attemptsLeft} >= 0`)
 	]
 );
 
@@ -282,8 +363,7 @@ export const paymentQrConfigs = pgTable(
 		propertyId: uuid('property_id').references(() => properties.id, { onDelete: 'cascade' }),
 		provider: text('provider').notNull(),
 		accountName: text('account_name').notNull(),
-		qrPayload: text('qr_payload'),
-		qrImageUrl: text('qr_image_url'),
+		qrPayload: text('qr_payload').notNull(),
 		isActive: boolean('is_active').default(true).notNull(),
 		...timestamps
 	},
