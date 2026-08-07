@@ -31,6 +31,7 @@
 			{#if data.user}
 				<a class="button small secondary" href="/app">Open dashboard</a>
 			{:else}
+				<a href="/auth/sign-up">Create account</a>
 				<a class="button small primary" href="/auth/sign-in">Sign in</a>
 			{/if}
 		</nav>

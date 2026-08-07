@@ -194,8 +194,8 @@
 			<h2>Give every rental a clearer record.</h2>
 			<p>Set up your first property or tenant workspace in a few minutes.</p>
 		</div>
-		<a class="button cream large" href={data.user ? '/app' : '/auth/sign-in'}
-			>{data.user ? 'Go to dashboard' : 'Open your invitation'}
+		<a class="button cream large" href={data.user ? '/app' : '/auth/sign-up'}
+			>{data.user ? 'Go to dashboard' : 'Create account with referral code'}
 			<span aria-hidden="true">+</span></a
 		>
 	</section>

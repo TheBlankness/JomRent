@@ -1,7 +1,7 @@
 import { env } from '$env/dynamic/private';
 import { json } from '@sveltejs/kit';
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { normalizePhone } from '$lib/phone';
+import { authEmailToPhone, normalizePhone } from '$lib/phone';
 import { verifyNeonAuthWebhook } from '$lib/server/neon-auth-webhook';
 import { db } from '$lib/server/db';
 import { jobRuns, referrals, tenantInvitations, userProfiles } from '$lib/server/db/schema';
@@ -66,7 +66,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	if (event.event_type === 'user.before_create') {
-		const phone = normalizePhone(event.user?.phone_number ?? '');
+		const phone =
+			authEmailToPhone(event.user?.email ?? '') || normalizePhone(event.user?.phone_number ?? '');
 		const allowed = /^\+[1-9]\d{7,14}$/.test(phone) && (await signupIsInvited(phone));
 		return allowed
 			? json({ allowed: true })
@@ -78,11 +79,15 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	if (event.event_type !== 'send.otp') return json({ success: true });
-	if (field(event.event_data, 'delivery_preference') !== 'sms') {
+	const deliveryPreference = field(event.event_data, 'delivery_preference');
+	if (deliveryPreference !== 'email' && deliveryPreference !== 'sms') {
 		return json({ error: 'Only WhatsApp OTP delivery is supported.' }, { status: 400 });
 	}
 
-	const phone = normalizePhone(event.user?.phone_number ?? '');
+	const phone =
+		deliveryPreference === 'email'
+			? authEmailToPhone(event.user?.email ?? '')
+			: normalizePhone(event.user?.phone_number ?? '');
 	const code = field(event.event_data, 'otp_code');
 	if (!/^\+[1-9]\d{7,14}$/.test(phone) || !/^\d{6}$/.test(code)) {
 		return json({ error: 'Invalid phone OTP payload.' }, { status: 400 });

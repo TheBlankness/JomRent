@@ -1,4 +1,5 @@
 import { NEON_AUTH_BASE_URL } from '$env/static/private';
+import { authEmailToPhone } from '$lib/phone';
 
 export type AuthUser = {
 	id: string;
@@ -37,6 +38,14 @@ export async function getAuthSession(
 		if (!response.ok) return null;
 		const payload = (await response.json()) as AuthSession | null;
 		if (!payload?.user?.id || !payload.session?.id) return null;
+		const identityPhone = authEmailToPhone(payload.user.email);
+		if (identityPhone) {
+			payload.user = {
+				...payload.user,
+				phoneNumber: identityPhone,
+				phoneNumberVerified: true
+			};
+		}
 		return payload;
 	} catch {
 		return null;

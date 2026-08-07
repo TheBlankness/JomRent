@@ -1,11 +1,12 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { requireSuperAdmin } from '$lib/server/auth/guards';
 import { db } from '$lib/server/db';
-import type { PageServerLoad } from './$types';
+import { referralCodes } from '$lib/server/db/schema';
+import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
-	await requireSuperAdmin(locals);
-	const [summary, users] = await Promise.all([
+export const load: PageServerLoad = async ({ locals, url }) => {
+	const user = await requireSuperAdmin(locals);
+	const [summary, users, bootstrapReferrals] = await Promise.all([
 		db.execute<{
 			total_users: number;
 			landlords: number;
@@ -35,8 +36,58 @@ export const load: PageServerLoad = async ({ locals }) => {
 			GROUP BY up.user_id,up.display_name,up.phone,up.phone_verified,up.created_at
 			ORDER BY up.created_at DESC
 			LIMIT 250
-		`)
+		`),
+		db
+			.select({ code: referralCodes.code })
+			.from(referralCodes)
+			.where(
+				and(
+					eq(referralCodes.ownerUserId, user.id),
+					eq(referralCodes.role, 'landlord'),
+					eq(referralCodes.isActive, true)
+				)
+			)
+			.limit(1)
 	]);
 
-	return { summary: summary.rows[0], users: users.rows };
+	const bootstrapReferral = bootstrapReferrals[0];
+	return {
+		summary: summary.rows[0],
+		users: users.rows,
+		bootstrapReferral: bootstrapReferral
+			? {
+					code: bootstrapReferral.code,
+					url: `${url.origin}/auth/sign-up?ref=${encodeURIComponent(bootstrapReferral.code)}`
+				}
+			: null
+	};
+};
+
+export const actions: Actions = {
+	createLandlordReferral: async ({ locals }) => {
+		const user = await requireSuperAdmin(locals);
+		const existing = await db
+			.select({ id: referralCodes.id })
+			.from(referralCodes)
+			.where(
+				and(
+					eq(referralCodes.ownerUserId, user.id),
+					eq(referralCodes.role, 'landlord'),
+					eq(referralCodes.isActive, true)
+				)
+			)
+			.limit(1);
+
+		if (!existing[0]) {
+			const code = crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase();
+			await db.insert(referralCodes).values({
+				code,
+				ownerUserId: user.id,
+				role: 'landlord',
+				maxUses: 1
+			});
+		}
+
+		return { success: true, message: 'The first-landlord referral link is ready.' };
+	}
 };
